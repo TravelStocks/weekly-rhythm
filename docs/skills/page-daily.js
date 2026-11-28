@@ -1,6 +1,7 @@
 /* 模块 ②：每日训练（英语精听精说子系统） */
 
 import {
+  FOUR_STAGE_METHOD,
   DAY_RHYTHM,
   CHECKIN_MODES,
   TASK_LABELS,
@@ -82,6 +83,7 @@ function render() {
           <p class="section-sub">频率优先于时长：星期任务仅作默认建议，未完成顺延承接，不机械跳步。</p>
         </div>
         <div class="section-actions">
+          <a class="btn sm primary" href="#four-stage-guide">看四阶实操法</a>
           <a class="btn sm" href="episodes.html">编辑当前篇档案</a>
           <a class="btn sm" href="review.html">去周复盘与复习池</a>
         </div>
@@ -329,6 +331,90 @@ function render() {
       </div>
     </section>
 
+    <section class="section-block" id="four-stage-guide" aria-labelledby="four-stage-heading">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker" lang="en">Step-by-Step Training Method</span>
+          <h2 id="four-stage-heading">怎么练：${escapeHtml(FOUR_STAGE_METHOD.title)}</h2>
+          <p class="section-sub">${escapeHtml(FOUR_STAGE_METHOD.adaptationNote)}</p>
+        </div>
+      </div>
+
+      <div class="callout">
+        <strong>核心原则（原文）</strong>
+        <span>${escapeHtml(FOUR_STAGE_METHOD.corePrinciple)}</span>
+      </div>
+
+      <div class="method-grid">
+        ${FOUR_STAGE_METHOD.steps
+          .map(
+            (step, idx) => `
+              <article class="method-card ${idx === 3 ? 'is-key' : ''}">
+                <div class="record-head">
+                  <span class="pill ${idx === 3 ? 'primary' : 'blue'}">${escapeHtml(step.num)}</span>
+                  <span class="pill neutral">${escapeHtml(step.rhythmMap)}</span>
+                </div>
+                <h3>${escapeHtml(step.title)}</h3>
+                ${step.body.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}
+                ${step.warning ? `<div class="method-warning">${escapeHtml(step.warning)}</div>` : ''}
+              </article>
+            `
+          )
+          .join('')}
+      </div>
+
+      <div class="two-col equal">
+        <article class="panel muted">
+          <h3>真实实操感受与坚持后的变化</h3>
+          ${FOUR_STAGE_METHOD.realExperience.intro
+            .map((p) => `<p style="margin:0;font-size:.9rem;color:#34383e;">${escapeHtml(p)}</p>`)
+            .join('')}
+          <ul style="margin:0;padding-left:1.15rem;display:grid;gap:.35rem;font-size:.88rem;color:#171a20;">
+            ${FOUR_STAGE_METHOD.realExperience.gains
+              .map((g) => `<li><strong>${escapeHtml(g.area)}：</strong>${escapeHtml(g.text)}</li>`)
+              .join('')}
+          </ul>
+        </article>
+        <article class="panel muted">
+          <h3>避坑提醒（3 条）</h3>
+          <ol style="margin:0;padding-left:1.25rem;display:grid;gap:.55rem;font-size:.9rem;color:#34383e;">
+            ${FOUR_STAGE_METHOD.pitfalls.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}
+          </ol>
+        </article>
+      </div>
+
+      <div style="display:grid;gap:.65rem;">
+        <div class="record-head">
+          <strong style="font-size:.95rem;">原图备忘（点击任意截图可放大查看完整原图）</strong>
+          <span style="font-size:.82rem;color:var(--skill-muted);">共 4 张实操图</span>
+        </div>
+        <div class="method-gallery">
+          ${FOUR_STAGE_METHOD.screenshots
+            .map(
+              (shot) => `
+                <figure class="method-shot">
+                  <button type="button" class="method-shot-btn" data-zoom-src="${escapeHtml(shot.src)}" data-zoom-caption="${escapeHtml(shot.caption)}" aria-label="放大查看 ${escapeHtml(shot.caption)}">
+                    <img src="${escapeHtml(shot.src)}" alt="${escapeHtml(shot.caption)}" loading="lazy">
+                  </button>
+                  <figcaption>${escapeHtml(shot.caption)}</figcaption>
+                </figure>
+              `
+            )
+            .join('')}
+        </div>
+      </div>
+
+      <dialog class="lightbox-dialog" id="method-lightbox">
+        <div style="display:grid;gap:.75rem;">
+          <div class="record-head">
+            <strong id="lightbox-caption" style="font-size:.92rem;"></strong>
+            <button type="button" class="btn sm" id="lightbox-close">关闭</button>
+          </div>
+          <img id="lightbox-img" src="" alt="">
+        </div>
+      </dialog>
+    </section>
+
     <section class="section-block" aria-labelledby="history-heading">
       <div class="section-head">
         <div>
@@ -502,6 +588,23 @@ function render() {
       state = toggleChecklistItem(state, box.dataset.checklistId);
       render();
     });
+  });
+
+  const lightbox = root.querySelector('#method-lightbox');
+  const lightboxImg = root.querySelector('#lightbox-img');
+  const lightboxCap = root.querySelector('#lightbox-caption');
+  root.querySelectorAll('[data-zoom-src]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!lightbox || !lightboxImg || !lightboxCap) return;
+      lightboxImg.src = btn.dataset.zoomSrc;
+      lightboxImg.alt = btn.dataset.zoomCaption || '';
+      lightboxCap.textContent = btn.dataset.zoomCaption || '';
+      lightbox.showModal();
+    });
+  });
+  root.querySelector('#lightbox-close')?.addEventListener('click', () => lightbox?.close());
+  lightbox?.addEventListener('click', (e) => {
+    if (e.target === lightbox) lightbox.close();
   });
 }
 

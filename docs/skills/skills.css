@@ -852,10 +852,112 @@ dialog.skill-dialog::backdrop {
   font-size: .9rem;
 }
 
+/* 尚雯婕四阶外语训练法（步骤卡片 + 4 张原图画廊 + 点击放大灯箱） */
+.method-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.method-card {
+  border: 1px solid var(--skill-border);
+  border-radius: var(--skill-radius);
+  background: #fff;
+  padding: 1.15rem 1.25rem;
+  display: grid;
+  gap: .6rem;
+  align-content: start;
+}
+.method-card.is-key {
+  border-color: var(--skill-ink);
+  box-shadow: 0 2px 12px #171a200d;
+}
+.method-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+.method-card p {
+  margin: 0;
+  font-size: .9rem;
+  color: #34383e;
+  line-height: 1.65;
+}
+.method-warning {
+  padding: .55rem .75rem;
+  border-radius: 4px;
+  background: var(--skill-red-bg);
+  color: var(--skill-red);
+  font-size: .84rem;
+  font-weight: 600;
+}
+.method-gallery {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .85rem;
+}
+.method-shot {
+  margin: 0;
+  border: 1px solid var(--skill-border);
+  border-radius: var(--skill-radius);
+  background: var(--skill-surface-2);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.method-shot-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  display: block;
+  width: 100%;
+}
+.method-shot img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 15;
+  object-fit: cover;
+  object-position: top;
+  transition: transform .2s ease;
+}
+.method-shot-btn:hover img {
+  transform: scale(1.02);
+}
+.method-shot figcaption {
+  padding: .55rem .7rem;
+  font-size: .8rem;
+  color: var(--skill-muted);
+  border-top: 1px solid var(--skill-border);
+  background: #fff;
+}
+dialog.lightbox-dialog {
+  width: min(calc(100% - 24px), 560px);
+  max-height: 92dvh;
+  padding: 1rem;
+  border: 1px solid var(--skill-border);
+  border-radius: 8px;
+  background: #fff;
+}
+dialog.lightbox-dialog::backdrop {
+  background: rgb(23 26 32 / 72%);
+}
+dialog.lightbox-dialog img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 78dvh;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
 /* 响应式 */
 @media (max-width: 60rem) {
-  .skill-grid {
+  .skill-grid,
+  .method-grid {
     grid-template-columns: 1fr;
+  }
+  .method-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .kpi-grid,
   .milestone-grid {
