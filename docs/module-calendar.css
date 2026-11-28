@@ -203,8 +203,11 @@ body[data-page="weekly"] {
 .skill-card { display: flex; flex-direction: column; align-items: flex-start; background: #f4f5f6; padding: clamp(16px,2.2vw,28px); border-radius: 6px; }
 .skill-card h3 { margin: 0; font-size: 1.1rem; font-weight: 600; }
 .skill-card p { flex: 1; margin: 8px 0 18px; }
-.skill-card button, .editor .secondary { background: white; border: 1px solid #aeb6bd; border-radius: 3px; min-height: 40px; padding: 6px 14px; font-size: .875rem; color: #282e33; }
-.skill-card button:hover, .editor .secondary:hover { border-color: #202328; }
+.skill-card-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.skill-card button, .skill-card a.skill-entry, .editor .secondary { display: inline-flex; align-items: center; justify-content: center; background: white; border: 1px solid #aeb6bd; border-radius: 3px; min-height: 40px; padding: 6px 14px; font-size: .875rem; color: #282e33; text-decoration: none; }
+.skill-card a.skill-entry.primary { background: var(--module-blue); border-color: var(--module-blue); color: #fff; font-weight: 600; }
+.skill-card a.skill-entry.primary:hover { background: #294b9e; border-color: #294b9e; }
+.skill-card button:hover, .skill-card a.skill-entry:hover, .editor .secondary:hover { border-color: #202328; }
 .skills-note { margin: 8px 0; }
 .skills-note a { margin-left: .4em; color: #273e50; text-underline-offset: .18em; }
 .review-map { margin: 0 0 20px; color: #343b41; }
@@ -236,9 +239,9 @@ body[data-page="weekly"] {
   .calendar[data-view="weekend"] .day-head small { display: none; }
   .skills-heading { flex-wrap: wrap; gap: 0 10px; }
   .skill-cards { grid-template-columns: 1fr; gap: 8px; }
-  .skill-card { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 0 12px; }
+  .skill-card { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
   .skill-card p { margin: 4px 0 0; }
-  .skill-card button { grid-column: 2; grid-row: 1 / 3; }
+  .skill-card-actions { width: 100%; }
   .review-map th, .review-map td { padding: 8px 5px; font-size: .8rem; }
   .map-heading span { display: none; }
 }

@@ -9,6 +9,7 @@
 - [月度复盘](https://travelstocks.github.io/weekly-rhythm/monthly.html)
 - [季度复盘](https://travelstocks.github.io/weekly-rhythm/quarterly.html)
 - [每周采购清单](https://travelstocks.github.io/weekly-rhythm/shopping.html)
+- [技能系统总览](https://travelstocks.github.io/weekly-rhythm/skills/index.html)（含首个落地子系统：[英语精听精说 v1.1](https://travelstocks.github.io/weekly-rhythm/skills/daily.html)）
 
 日历支持拖动、调整时长、新增、修改、删除与锁定。月度流程为 08:30–20:00，季度流程为 08:30–18:00，依据 2026-10-28 执行手册整理。三条主线为主业、股票、个人成长。
 
@@ -39,7 +40,7 @@ GitHub Pages 从 `main` 分支的 `/docs` 目录发布。修改 `docs/` 后提�
 测试（Node.js 22 或更高版本）：
 
 ```sh
-node --test tests/review-model.test.mjs tests/review-manual.test.mjs tests/template-update.test.mjs tests/review-progress.test.mjs tests/shopping-quantities.test.mjs
+node --test tests/review-model.test.mjs tests/review-manual.test.mjs tests/template-update.test.mjs tests/review-progress.test.mjs tests/shopping-quantities.test.mjs tests/skills-rules.test.mjs
 ```
 
 仓库只包含网页模板、样式、脚本及测试，不包含原 Word 手册、浏览器备份或 Sites 的凭据与部署配置。

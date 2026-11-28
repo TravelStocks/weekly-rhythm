@@ -1,0 +1,893 @@
+/* 技能系统与英语子系统统一样式：延续 weekly-rhythm 极简五模块视觉体系 */
+:root {
+  --skill-surface: #f4f5f5;
+  --skill-surface-2: #f8f9fa;
+  --skill-border: #dedfe1;
+  --skill-border-strong: #c6cacf;
+  --skill-ink: #171a20;
+  --skill-muted: #595e66;
+  --skill-blue: #3457b1;
+  --skill-blue-dark: #294b9e;
+  --skill-blue-tint: #edf1f9;
+  --skill-green: #165b3d;
+  --skill-green-bg: #ebf6f0;
+  --skill-amber: #8a4b08;
+  --skill-amber-bg: #fdf4e7;
+  --skill-red: #9b2c2c;
+  --skill-red-bg: #fdeeee;
+  --skill-radius: 6px;
+}
+
+/* 继承 module-shell.css 后的页面基础调整 */
+body[data-skill-page] {
+  --ink: #171a20;
+  --paper: #fff;
+  --muted: #595e66;
+  --line: #dedfe1;
+  --accent: #3457b1;
+  --tint: #edf1f9;
+  color: var(--ink);
+  background: var(--paper);
+  margin: 0;
+  font-family: var(--module-font);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+body[data-skill-page] *,
+body[data-skill-page] *::before,
+body[data-skill-page] *::after {
+  box-sizing: border-box;
+}
+
+/* 覆盖 Hero 背景图相对路径（页面位于 docs/skills/ 下） */
+body[data-skill-page] .module-hero {
+  background: #d6d7d8 url("../systems-cover.webp") right 50% / cover no-repeat;
+}
+
+/* 固定从属上下文栏：明确 技能系统(总系统) › 英语精听精说(子系统) */
+.context-bar {
+  border-bottom: 1px solid var(--skill-border);
+  background: #fafbfc;
+}
+.context-bar-inner {
+  width: min(calc(100% - var(--module-gutter) * 2), var(--module-width));
+  margin-inline: auto;
+  padding-block: .62rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem 1.2rem;
+  font-size: .86rem;
+  color: var(--skill-muted);
+}
+.context-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+}
+.context-crumb a {
+  color: var(--skill-ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+.context-crumb a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.context-sep {
+  color: #9ba0a8;
+  user-select: none;
+}
+.context-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .15rem .55rem;
+  border-radius: 999px;
+  font-size: .76rem;
+  font-weight: 600;
+  background: var(--skill-blue-tint);
+  color: var(--skill-blue);
+}
+.context-badge.is-parent {
+  background: #eceef1;
+  color: var(--skill-ink);
+}
+.context-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.context-status {
+  font-size: .8rem;
+  color: var(--skill-muted);
+}
+.context-tools button,
+.context-tools .utility-menu > summary {
+  min-height: 34px;
+  padding: .32rem .72rem;
+  font-size: .82rem;
+  border: 1px solid var(--skill-border);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--skill-ink);
+  cursor: pointer;
+}
+.context-tools button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.context-tools button:not(:disabled):hover,
+.context-tools .utility-menu > summary:hover {
+  background: #f0f1f3;
+  border-color: var(--skill-border-strong);
+}
+
+/* 通用下拉工具菜单 */
+.utility-menu {
+  position: relative;
+  z-index: 20;
+}
+.utility-menu > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+}
+.utility-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.utility-menu > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.utility-menu[open] > summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+.utility-content {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  min-width: 11rem;
+  padding: .4rem;
+  background: #fff;
+  border: 1px solid var(--skill-border);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px #171a2018;
+  display: grid;
+  gap: .2rem;
+}
+.utility-content button,
+.utility-content a {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: .48rem .7rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--skill-ink);
+  font-size: .85rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+.utility-content button:hover,
+.utility-content a:hover {
+  background: #f1f2f4;
+}
+
+/* 主体布局与节标题 */
+.skill-main {
+  display: grid;
+  gap: 2.6rem;
+}
+.section-block {
+  display: grid;
+  gap: 1.1rem;
+}
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: .6rem 1.2rem;
+  padding-bottom: .65rem;
+  border-bottom: 1px solid #9da0a4;
+}
+.section-kicker {
+  display: block;
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--skill-muted);
+  margin-bottom: .25rem;
+}
+.section-head h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2vw, 1.85rem);
+  line-height: 1.28;
+  letter-spacing: -.03em;
+  font-weight: 650;
+}
+.section-sub {
+  margin: .3rem 0 0;
+  color: var(--skill-muted);
+  font-size: .92rem;
+}
+.section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+  align-items: center;
+}
+
+/* 按钮体系 */
+.btn,
+button.btn,
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  min-height: 40px;
+  padding: .48rem 1rem;
+  border-radius: 4px;
+  border: 1px solid var(--skill-border-strong);
+  background: #fff;
+  color: var(--skill-ink);
+  font: 550 .88rem/1.3 var(--module-font);
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover {
+  background: #f2f3f5;
+}
+.btn.primary {
+  background: var(--skill-blue);
+  border-color: var(--skill-blue);
+  color: #fff;
+  font-weight: 600;
+}
+.btn.primary:hover {
+  background: var(--skill-blue-dark);
+  border-color: var(--skill-blue-dark);
+}
+.btn.dark {
+  background: var(--skill-ink);
+  border-color: var(--skill-ink);
+  color: #fff;
+}
+.btn.dark:hover {
+  background: #2c3038;
+}
+.btn.danger {
+  color: var(--skill-red);
+  border-color: #e4b8b8;
+}
+.btn.danger:hover {
+  background: var(--skill-red-bg);
+}
+.btn.sm {
+  min-height: 32px;
+  padding: .28rem .7rem;
+  font-size: .82rem;
+}
+.btn:disabled {
+  opacity: .48;
+  cursor: not-allowed;
+}
+
+/* 指标条 */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .9rem;
+}
+.kpi-card {
+  background: var(--skill-surface);
+  border-radius: var(--skill-radius);
+  padding: 1.05rem 1.15rem;
+  display: grid;
+  gap: .28rem;
+}
+.kpi-label {
+  font-size: .78rem;
+  color: var(--skill-muted);
+  font-weight: 600;
+}
+.kpi-value {
+  font-size: clamp(1.3rem, 2vw, 1.75rem);
+  font-weight: 700;
+  letter-spacing: -.03em;
+  color: var(--skill-ink);
+}
+.kpi-note {
+  font-size: .8rem;
+  color: var(--skill-muted);
+}
+
+/* 技能卡片网格（总系统） */
+.skill-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+.skill-card {
+  border: 1px solid var(--skill-border);
+  border-radius: var(--skill-radius);
+  background: #fff;
+  padding: 1.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+}
+.skill-card.is-running {
+  border-color: var(--skill-ink);
+  box-shadow: 0 2px 12px #171a200d;
+}
+.skill-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .6rem;
+}
+.skill-card h3 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+.skill-card-sub {
+  margin: 0;
+  color: var(--skill-muted);
+  font-size: .88rem;
+}
+.skill-card-meta {
+  display: grid;
+  gap: .38rem;
+  font-size: .85rem;
+  color: #34383e;
+  padding-top: .55rem;
+  border-top: 1px solid var(--skill-border);
+}
+.skill-card-actions {
+  margin-top: auto;
+  padding-top: .6rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+/* 状态标签 */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .28rem;
+  padding: .18rem .58rem;
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 650;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.pill.running,
+.pill.success {
+  background: var(--skill-green-bg);
+  color: var(--skill-green);
+}
+.pill.planning,
+.pill.neutral {
+  background: #eceef1;
+  color: #495057;
+}
+.pill.primary {
+  background: var(--skill-ink);
+  color: #fff;
+}
+.pill.blue {
+  background: var(--skill-blue-tint);
+  color: var(--skill-blue);
+}
+.pill.warn {
+  background: var(--skill-amber-bg);
+  color: var(--skill-amber);
+}
+.pill.alert {
+  background: var(--skill-red-bg);
+  color: var(--skill-red);
+}
+
+/* 提示横幅 */
+.callout {
+  padding: .95rem 1.15rem;
+  border-radius: var(--skill-radius);
+  border-left: 3px solid var(--skill-blue);
+  background: var(--skill-blue-tint);
+  color: #1f2d4d;
+  font-size: .9rem;
+  display: grid;
+  gap: .3rem;
+}
+.callout.warn {
+  border-left-color: #c77715;
+  background: var(--skill-amber-bg);
+  color: #5c3205;
+}
+.callout.alert {
+  border-left-color: var(--skill-red);
+  background: var(--skill-red-bg);
+  color: #631b1b;
+}
+.callout.success {
+  border-left-color: var(--skill-green);
+  background: var(--skill-green-bg);
+  color: #12462f;
+}
+.callout strong {
+  font-weight: 650;
+}
+
+/* 双列与卡片容器 */
+.two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  gap: 1.35rem;
+  align-items: start;
+}
+.two-col.equal {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.panel {
+  border: 1px solid var(--skill-border);
+  border-radius: var(--skill-radius);
+  background: #fff;
+  padding: 1.25rem;
+  display: grid;
+  gap: .95rem;
+}
+.panel.muted {
+  background: var(--skill-surface-2);
+}
+.panel h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 650;
+}
+
+/* 分段筛选/模式切换器 */
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: .2rem;
+  padding: .22rem;
+  background: #eceef1;
+  border-radius: 5px;
+}
+.segmented button {
+  border: 0;
+  background: transparent;
+  color: #4b525c;
+  padding: .42rem .78rem;
+  border-radius: 3px;
+  font: 550 .85rem/1.4 var(--module-font);
+  cursor: pointer;
+}
+.segmented button[aria-pressed="true"] {
+  background: #fff;
+  color: var(--skill-ink);
+  box-shadow: 0 1px 3px #171a201f;
+  font-weight: 650;
+}
+
+/* 表单元素 */
+.form-grid {
+  display: grid;
+  gap: .85rem;
+}
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem;
+}
+.form-row.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.form-row.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.field {
+  display: grid;
+  gap: .32rem;
+  font-size: .86rem;
+  color: var(--skill-ink);
+  font-weight: 550;
+}
+.field small {
+  font-weight: 400;
+  color: var(--skill-muted);
+  font-size: .78rem;
+}
+.field input[type="text"],
+.field input[type="number"],
+.field input[type="date"],
+.field input[type="url"],
+.field select,
+.field textarea {
+  width: 100%;
+  min-height: 38px;
+  padding: .48rem .68rem;
+  border: 1px solid var(--skill-border-strong);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--skill-ink);
+  font: 400 .9rem/1.45 var(--module-font);
+}
+.field textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+
+.check-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+.check-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .38rem;
+  padding: .34rem .68rem;
+  border: 1px solid var(--skill-border-strong);
+  border-radius: 4px;
+  background: #fff;
+  font-size: .84rem;
+  cursor: pointer;
+  user-select: none;
+}
+.check-pill input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--skill-ink);
+  margin: 0;
+}
+.check-pill:has(input:checked) {
+  border-color: var(--skill-ink);
+  background: #f0f2f5;
+  font-weight: 600;
+}
+
+/* 任务列表与单集训练段 */
+.task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: .55rem;
+}
+.task-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .8rem;
+  padding: .72rem .88rem;
+  border-radius: 5px;
+  background: var(--skill-surface);
+  font-size: .9rem;
+}
+.task-item.is-optional {
+  background: #fff;
+  border: 1px dashed var(--skill-border-strong);
+}
+.task-min {
+  font-weight: 650;
+  color: var(--skill-blue);
+  white-space: nowrap;
+  font-size: .84rem;
+}
+
+/* 表格 */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--skill-border);
+  border-radius: var(--skill-radius);
+}
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .88rem;
+  background: #fff;
+}
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: .72rem .85rem;
+  border-bottom: 1px solid var(--skill-border);
+  vertical-align: top;
+}
+.data-table th {
+  background: #f5f6f7;
+  font-weight: 650;
+  color: var(--skill-ink);
+  white-space: nowrap;
+}
+.data-table tr:last-child td {
+  border-bottom: 0;
+}
+.data-table tr.is-today td {
+  background: var(--skill-blue-tint);
+}
+
+/* 篇目档案列表与详情 */
+.episode-card {
+  border: 1px solid var(--skill-border);
+  border-radius: var(--skill-radius);
+  background: #fff;
+  padding: 1.15rem 1.25rem;
+  display: grid;
+  gap: .85rem;
+}
+.episode-card.is-active {
+  border-color: var(--skill-blue);
+}
+.episode-card.is-completed {
+  border-left: 4px solid var(--skill-green);
+}
+.episode-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .6rem;
+}
+.episode-title {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 650;
+}
+.segment-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+}
+.segment-box {
+  padding: .85rem;
+  border: 1px solid var(--skill-border);
+  border-radius: 5px;
+  background: var(--skill-surface-2);
+  display: grid;
+  gap: .5rem;
+}
+.segment-box.is-done {
+  border-color: #9bc8b1;
+  background: var(--skill-green-bg);
+}
+.criteria-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+}
+.criteria-item {
+  padding: .85rem;
+  border: 1px solid var(--skill-border);
+  border-radius: 5px;
+  display: grid;
+  gap: .45rem;
+}
+.criteria-item.is-pass {
+  border-color: #9bc8b1;
+  background: #f6fbf8;
+}
+
+/* 进度条与里程碑 */
+.progress-track {
+  height: 10px;
+  border-radius: 999px;
+  background: #e6e8eb;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--skill-blue);
+  border-radius: 999px;
+  transition: width .25s ease;
+}
+.progress-fill.green {
+  background: var(--skill-green);
+}
+.milestone-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .85rem;
+}
+.milestone-card {
+  border: 1px solid var(--skill-border);
+  border-radius: var(--skill-radius);
+  padding: .95rem 1rem;
+  background: #fff;
+  display: grid;
+  gap: .35rem;
+}
+.milestone-card.is-reached {
+  border-color: #9bc8b1;
+  background: var(--skill-green-bg);
+}
+
+/* 折叠面板与代码块 */
+.disclosure {
+  border: 1px solid var(--skill-border);
+  border-radius: var(--skill-radius);
+  background: #fff;
+}
+.disclosure summary {
+  padding: .95rem 1.15rem;
+  font-weight: 650;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .8rem;
+  list-style: none;
+}
+.disclosure summary::-webkit-details-marker {
+  display: none;
+}
+.disclosure summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.disclosure[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+.disclosure-body {
+  padding: 0 1.15rem 1.15rem;
+  border-top: 1px solid var(--skill-border);
+  padding-top: 1rem;
+  display: grid;
+  gap: .85rem;
+}
+.code-block {
+  margin: 0;
+  padding: .85rem 1rem;
+  border-radius: 5px;
+  background: #171a20;
+  color: #e9edf2;
+  font: 400 .8rem/1.55 Consolas, "Courier New", monospace;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+/* 记录条目列表 */
+.record-list {
+  display: grid;
+  gap: .7rem;
+}
+.record-item {
+  border: 1px solid var(--skill-border);
+  border-radius: 5px;
+  padding: .9rem 1rem;
+  display: grid;
+  gap: .4rem;
+  background: #fff;
+}
+.record-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+}
+
+/* 弹窗 */
+dialog.skill-dialog {
+  width: min(calc(100% - 24px), 640px);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 1.45rem;
+  border: 1px solid var(--skill-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--skill-ink);
+}
+dialog.skill-dialog::backdrop {
+  background: rgb(23 26 32 / 48%);
+}
+
+/* 页脚与 Toast */
+.skill-footer {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--skill-border);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .6rem 1.2rem;
+  color: var(--skill-muted);
+  font-size: .82rem;
+}
+.skill-footer a {
+  color: var(--skill-ink);
+  text-underline-offset: 3px;
+}
+.toast {
+  position: fixed;
+  z-index: 999;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #171a20;
+  color: #fff;
+  padding: .68rem 1.15rem;
+  border-radius: 6px;
+  font-size: .88rem;
+  box-shadow: 0 8px 24px #0003;
+  max-width: min(92vw, 34rem);
+}
+.toast[hidden] {
+  display: none;
+}
+
+.empty-state {
+  padding: 1.4rem;
+  text-align: center;
+  color: var(--skill-muted);
+  background: var(--skill-surface-2);
+  border: 1px dashed var(--skill-border-strong);
+  border-radius: var(--skill-radius);
+  font-size: .9rem;
+}
+
+/* 响应式 */
+@media (max-width: 60rem) {
+  .skill-grid {
+    grid-template-columns: 1fr;
+  }
+  .kpi-grid,
+  .milestone-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .two-col,
+  .two-col.equal,
+  .segment-grid,
+  .criteria-grid,
+  .form-row.three {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 37rem) {
+  .kpi-grid,
+  .milestone-grid,
+  .form-row,
+  .form-row.three,
+  .form-row.four {
+    grid-template-columns: 1fr;
+  }
+  .context-bar-inner {
+    padding-block: .55rem;
+  }
+}
+
+@media print {
+  .context-bar,
+  .toast,
+  .section-actions,
+  .btn {
+    display: none !important;
+  }
+}
