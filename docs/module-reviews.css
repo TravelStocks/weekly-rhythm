@@ -1,0 +1,117 @@
+/* Shared by monthly and quarterly workbooks. Keep the original print layout. */
+@media screen {
+  .review-shell {
+    width: min(calc(100% - 2 * clamp(1.15rem, 6.3vw, 7rem)), 81rem);
+    max-width: none;
+    margin-inline: auto;
+    padding: clamp(1.5rem, 3vw, 3rem) 0 2.5rem;
+    color: #171a20;
+    --ink: #171a20;
+    --muted: #5c5e62;
+    --line: #dedfe1;
+    --tint: #f1f3f6;
+    --accent: #3457b1;
+    --paper: #f6f7f8;
+  }
+  .period-bar { align-items: center; padding: 0 0 .9rem; border-block: 0 1px solid var(--line); }
+  .period-picker, .period-tools { flex-wrap: wrap; gap: .4rem; }
+  .period-picker label { margin: 0 .4rem 0 0; font-size: .9rem; font-weight: 600; color: var(--ink); }
+  .period-picker :is(input,select,button), .period-tools > button, .period-tools .utility-menu summary {
+    min-height: 2.5rem; border: 1px solid #cdd0d4; background-color: white;
+    border-radius: 4px; padding: .48rem .75rem; font-size: .9rem; color: var(--ink);
+  }
+  .period-picker :is(#previous,#next) { min-width: 2.5rem; font-size: 1.25rem; line-height: 1; }
+  .period-tools #save-now { color: var(--ink); background: #f0f1f3; border-color: transparent; }
+  .save-line, .save-line b { font-size: .85rem; color: var(--muted); }
+  .save-line { margin: .65rem 0 1.3rem; }
+  .review-utilities .utility-content { max-width: min(18rem, calc(100vw - 3rem)); }
+  .review-utilities .utility-content :is(button,label,select) { min-width: 0; max-width: 100%; }
+  .review-utilities .utility-content select { display: block; }
+  .flow-dashboard {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    padding: clamp(1rem, 2vw, 1.65rem); gap: 1rem 1.5rem;
+    background: #f3f4f5; border: 0; border-radius: .4rem; margin-bottom: 2rem;
+  }
+  .flow-progress { min-width: 0; grid-template-columns: auto minmax(0,1fr); }
+  .flow-progress .micro-label, .aside-title { color: var(--muted); font-size: .8rem; letter-spacing: .04em; }
+  .flow-progress strong { color: var(--ink); font-size: clamp(1.15rem,2vw,1.55rem); }
+  .flow-progress > span:last-of-type { font-size: .8rem; color: var(--muted); }
+  .flow-track { background: #d6d9dd; }
+  .flow-track i { background: var(--accent); }
+  .flow-cta { flex-wrap: wrap; gap: .75rem 1rem; }
+  .view-switch { padding: .2rem; background: #e2e4e7; border-radius: 4px; }
+  .view-switch button { color: #454950; padding: .5rem .75rem; font-size: .875rem; }
+  .view-switch button[aria-pressed=true] { color: var(--ink); background: white; }
+  .review-shell button.primary { background: #3457b1; border: 1px solid #3457b1; color: white; border-radius: 4px; min-height: 2.65rem; font-size: .9rem; }
+  .review-shell button.primary:hover { background: #294b9e; }
+  .review-aside { padding-right: 1rem; position: static; max-height: none; overflow: visible; }
+  .review-aside a { color: var(--muted); font-size: .9rem; padding: .55rem .65rem; }
+  .review-aside a:hover { background: #f1f2f4; }
+  .review-aside a[aria-current=step] { color: var(--ink); background: #eceef1; border-left-color: var(--ink); }
+  .aside-note, .empty-history, .record-link { color: var(--muted); font-size: .8rem; }
+  .review-section {
+    padding: clamp(1rem, 2.5vw, 2.25rem); border: 1px solid var(--line); border-radius: .4rem;
+    box-shadow: none; background: white; min-width: 0; overflow-wrap: anywhere;
+  }
+  .review-section h2 { font-size: clamp(1.4rem, 2.3vw, 2rem); line-height: 1.4; color: var(--ink); }
+  .section-number { color: var(--muted); font-family: inherit; font-style: normal; font-size: .95rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .review-shell .section-desc, body[data-kind=quarterly] .review-shell .section-desc,
+  .output-top { color: var(--muted); margin: .5rem 0 1.25rem; font-size: .95rem; }
+  .deliverable-line, .manual-note, .skill-reference { background: #f3f4f5; border-color: #858b92; color: #454950; font-size: .9rem; }
+  .review-shell .deliverable-line { border: 0; border-left: 2px solid #9ba7bd; padding: .35rem .75rem; background: none; border-radius: 0; }
+  .section-state { color: #4e545a; background: #eff0f2; font-size: .8rem; }
+  .field, .list-head { color: #41454b; font-size: .92rem; }
+  .field :is(input,textarea,select), .entry-row :is(input[type=text],input[type=date]) {
+    background-color: #fafbfc; color: var(--ink); border: 1px solid #cdd0d4; border-radius: 4px; font-size: 1rem;
+  }
+  .field :is(input,textarea,select):focus { border-color: var(--accent); outline: 3px solid var(--module-focus,#3e6ae1); outline-offset: 2px; background: white; }
+  .manual-grid > .field:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .field :is(input,textarea)::placeholder { color: #676d75; }
+  .workbook h3 { color: var(--ink); font-size: 1.05rem; }
+  .day-heading h2 { font-family: inherit; font-size: clamp(1.45rem,2.1vw,2rem); font-weight: 600; }
+  .day-heading p, .agenda-slot time, .agenda-slot > span { color: var(--muted); font-size: .8rem; }
+  .agenda-slot { color: var(--ink); font-size: .94rem; }
+  .agenda-slot:hover, .agenda-slot.break { background: #f4f5f6; }
+  .line-card { border-color: #d2d5d9; }
+  .manual-guide summary, .evidence-card small { color: var(--accent); font-size: .9rem; }
+  .evidence-card { color: var(--ink); background: #f7f8f9; }
+  .evidence-card strong { font-size: 1rem; }
+  .evidence-card p, .output ul, .output .pending { font-size: .9rem; }
+  .output h3, .entry-row.done input[type=text] { color: var(--muted); }
+  .review-section.output { background: #f5f6f7; }
+  .toast { background: #24272b; }
+  .step-footer > span, .step-footer button { font-size: .9rem; }
+  #review-framework { margin: 2rem 0 1rem; }
+  .framework-fold { font-size: .95rem; }
+  .review-shell .review-map { max-width: 100%; overflow-x: auto; }
+  .review-map table { width: 100%; min-width: 30rem; }
+  .review-footer { font-size: .85rem; color: var(--muted); }
+  .review-footer a { text-decoration: underline; text-underline-offset: .2em; }
+}
+@media screen and (max-width: 62.5rem) {
+  .review-shell { width: calc(100% - 2 * clamp(1.15rem,4vw,2.5rem)); }
+  .review-shell .flow-mobile-nav { display: flex; align-items: center; flex: 1 1 100%; gap: .75rem; margin: 0; color: var(--muted); font-size: .9rem; }
+  .flow-mobile-nav select { min-width: 0; max-width: 100%; padding: .5rem; font-size: .9rem; color: var(--ink); }
+  .period-bar { align-items: start; }
+}
+@media screen and (max-width: 40rem) {
+  .period-bar { gap: .8rem; }
+  .period-picker { gap: .3rem; }
+  .period-picker input[type=number] { width: 4.75rem; }
+  .period-picker :is(input,select) { min-width: 0; }
+  .period-picker :is(#previous,#next) { min-width: 2.15rem; }
+  .period-tools { width: 100%; }
+  .period-tools > button, .period-tools .utility-menu summary { padding: .4rem .52rem; }
+  .period-tools { position: relative; }
+  .period-tools .review-utilities { position: static; }
+  .period-tools .review-utilities .utility-content { left: 0; right: auto; top: 100%; width: min(16rem,100%); min-width: 0; max-width: 100%; }
+  .flow-dashboard { align-items: stretch; flex-direction: column; margin-bottom: 1rem; }
+  .flow-progress { width: 100%; }
+  .flow-cta { justify-content: space-between; }
+  .section-heading { column-gap: .55rem; }
+  .day-heading { gap: .4rem; }
+  .review-section { padding: 1rem; }
+  .entry-row { min-width: 0; }
+  .allocation-grid { grid-template-columns: repeat(auto-fit,minmax(5rem,1fr)); }
+  .review-shell .review-map { padding: .4rem!important; }
+}
