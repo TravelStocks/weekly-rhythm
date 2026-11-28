@@ -1,3 +1,8 @@
+/* tests/skills-rules.test.mjs
+ * 运行：node --test tests/skills-rules.test.mjs
+ * 覆盖：训练段/单集判定、升级降档、复习池排序、周期提醒、今日计划、备份校验与迁移（47 条断言组）。
+ * 全部断言使用固定日期，不依赖系统时钟。
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -5,9 +10,11 @@ import {
   APP_ID,
   SCHEMA_VERSION,
   DEFAULT_ENGLISH_SETTINGS,
-  createInitialState,
   createEpisode,
+  createDefaultSegments,
+  createInitialState,
 } from '../docs/skills/skills-schema.js';
+
 import {
   evaluateSegment,
   evaluateEpisode,
@@ -20,329 +27,644 @@ import {
   migrateState,
 } from '../docs/skills/skills-rules.js';
 
-function makePassingEpisode(overrides = {}) {
-  const base = createEpisode({
-    seq: overrides.seq ?? 1,
-    title: overrides.title ?? '6 Minute English Test',
-    durationSec: overrides.durationSec ?? 360,
-    stage: overrides.stage ?? 1,
-    splitMode: overrides.splitMode ?? 'full',
-    weekNo: overrides.weekNo ?? 1,
-    startedAt: overrides.startedAt ?? '2026-10-28',
-    status: overrides.status ?? 'active',
-  });
-  base.criteria = {
+const TODAY = '2026-11-02';
+
+function makeEpisode({
+  seq = 1,
+  stage = 1,
+  durationSec = 360,
+  splitMode = 'full',
+  effortLevel = 'normal',
+  status = 'active',
+  completedAt = null,
+  review = null,
+  errorCounts = null,
+} = {}) {
+  const ep = createEpisode({ seq, stage, durationSec, splitMode });
+  ep.status = status;
+  ep.completedAt = completedAt;
+  ep.effortLevel = effortLevel;
+  ep.criteria = {
     dictation: { done: true, hasTranscript: true, markedBlockers: true },
     verification: { done: true, blockerCategories: ['vocab'], noBlockersConfirmed: false },
     shadowing: { sawScriptFirst: true, offScriptInSync: true, note: '' },
-    retelling: { done: true, durationSec: 90, note: '' },
+    retelling: { done: true, durationSec: 60, note: '' },
   };
-  if (base.splitMode === 'split') {
-    base.segments.forEach((seg) => {
-      seg.dictationDone = true;
-      seg.verifyDone = true;
-      seg.offScriptDone = true;
-      seg.retellDone = true;
-      seg.done = true;
-    });
+  if (splitMode === 'split') {
+    ep.segments = createDefaultSegments(durationSec).map((s) => ({ ...s, done: true }));
   }
-  return Object.assign(base, overrides);
+  if (review) ep.review = review;
+  if (errorCounts) ep.errorCounts = errorCounts;
+  return ep;
 }
 
-function makeCompleted(seq, overrides = {}) {
-  return makePassingEpisode({
-    seq,
-    weekNo: seq,
-    status: 'completed',
-    completedAt: '2026-11-15',
-    weekClosedAt: '2026-11-15',
-    ...overrides,
-  });
-}
+const completed = (seq, extra = {}) =>
+  makeEpisode({ seq, status: 'completed', completedAt: '2026-11-01', ...extra });
 
-/* ---------- 1. 单集与训练段父子判定（evaluateSegment / evaluateEpisode） ---------- */
+/* ============================ 1. 训练段与单集判定 ============================ */
 
-test('evaluateSegment requires all four mini-checks or explicit done flag', () => {
-  assert.equal(evaluateSegment({ dictationDone: true, verifyDone: true, offScriptDone: true, retellDone: true }), true);
-  assert.equal(evaluateSegment({ dictationDone: true, verifyDone: true, offScriptDone: false, retellDone: true }), false);
+test('createDefaultSegments 把 6 分钟单集按半切分，并带未完成标记', () => {
+  const segs = createDefaultSegments(360);
+  assert.equal(segs.length, 2);
+  assert.equal(segs[0].label, '0:00–3:00');
+  assert.equal(segs[1].label, '3:00–6:00');
+  assert.equal(segs[0].endSec, 180);
+  assert.equal(segs[1].startSec, 180);
+  assert.equal(segs[0].done, false);
+  assert.equal(segs[1].retellDone, false);
+
+  const short = createDefaultSegments(300);
+  assert.equal(short[0].label, '0:00–2:30');
+  assert.equal(short[1].label, '2:30–5:00');
+});
+
+test('createEpisode 默认阶段一拆段、阶段二整集，且时长被夹到 60–3600 秒', () => {
+  const split = createEpisode({ seq: 7 });
+  assert.equal(split.id, 'EP007');
+  assert.equal(split.splitMode, 'split');
+  assert.equal(split.segments.length, 2);
+
+  const full = createEpisode({ seq: 2, stage: 2, durationSec: 9999, splitMode: 'full' });
+  assert.equal(full.splitMode, 'full');
+  assert.deepEqual(full.segments, []);
+  assert.equal(full.durationSec, 3600);
+  assert.equal(createEpisode({ seq: 3, durationSec: 10 }).durationSec, 60);
+});
+
+test('evaluateSegment：done 直接通过；否则四个小勾必须全为 true', () => {
+  const four = { dictationDone: true, verifyDone: true, offScriptDone: true, retellDone: true };
   assert.equal(evaluateSegment({ done: true }), true);
+  assert.equal(evaluateSegment(four), true);
+  assert.equal(evaluateSegment({ ...four, retellDone: false }), false);
+  assert.equal(evaluateSegment(null), false);
 });
 
-test('evaluateEpisode blocks split-mode episode until ALL child segments complete (拆段不各算 1 篇)', () => {
-  const ep = makePassingEpisode({ splitMode: 'split', stage: 1 });
-  ep.segments[1].retellDone = false;
-  ep.segments[1].done = false;
-  const ev = evaluateEpisode(ep);
-  assert.equal(ev.ok, true);
-  assert.equal(ev.passed, false);
-  assert.equal(ev.canMarkComplete, false);
-  assert.equal(ev.checks.segments, false);
-  assert.deepEqual(ev.segmentProgress, { done: 1, total: 2 });
-  assert.ok(ev.codes.includes('SEGMENTS_INCOMPLETE'));
-
-  // 两段都完成后才通过
-  ep.segments[1].retellDone = true;
-  ep.segments[1].done = true;
-  const ev2 = evaluateEpisode(ep);
-  assert.equal(ev2.passed, true);
-  assert.equal(ev2.canMarkComplete, true);
-  assert.deepEqual(ev2.segmentProgress, { done: 2, total: 2 });
+test('evaluateEpisode：整集 4 条全过 → passed / canMarkComplete，窗口 [60,120]', () => {
+  const res = evaluateEpisode(makeEpisode({ durationSec: 360 }));
+  assert.equal(res.ok, true);
+  assert.equal(res.passed, true);
+  assert.equal(res.canMarkComplete, true);
+  assert.deepEqual(res.codes, []);
+  assert.deepEqual(res.retellWindowSec, [60, 120]);
+  assert.equal(res.isSplit, false);
 });
 
-test('evaluateEpisode enforces retell duration window boundaries for short (<=240s) and full (>240s) episodes', () => {
-  const fullMin = makePassingEpisode({ durationSec: 360 });
-  fullMin.criteria.retelling.durationSec = 60;
-  assert.equal(evaluateEpisode(fullMin).passed, true);
+test('evaluateEpisode：split 模式必须两段都完成，否则 SEGMENTS_INCOMPLETE（拆段不各算 1 篇）', () => {
+  const ep = createEpisode({ seq: 1, stage: 1 });
+  const res = evaluateEpisode(ep);
+  assert.equal(res.passed, false);
+  assert.equal(res.isSplit, true);
+  assert.deepEqual(res.segmentProgress, { done: 0, total: 2 });
+  assert.ok(res.codes.includes('SEGMENTS_INCOMPLETE'));
 
-  fullMin.criteria.retelling.durationSec = 59;
-  assert.equal(evaluateEpisode(fullMin).passed, false);
-  assert.ok(evaluateEpisode(fullMin).codes.includes('RETELL_TOO_SHORT'));
-
-  fullMin.criteria.retelling.durationSec = 120;
-  assert.equal(evaluateEpisode(fullMin).passed, true);
-
-  fullMin.criteria.retelling.durationSec = 121;
-  assert.equal(evaluateEpisode(fullMin).passed, false);
-  assert.ok(evaluateEpisode(fullMin).codes.includes('RETELL_TOO_LONG'));
-
-  const shortEp = makePassingEpisode({ durationSec: 180 });
-  shortEp.criteria.retelling.durationSec = 30;
-  const shortEv = evaluateEpisode(shortEp);
-  assert.deepEqual(shortEv.retellWindowSec, [30, 60]);
-  assert.equal(shortEv.passed, true);
+  const doneBoth = makeEpisode({ splitMode: 'split' });
+  assert.equal(evaluateEpisode(doneBoth).passed, true);
+  assert.deepEqual(evaluateEpisode(doneBoth).segmentProgress, { done: 2, total: 2 });
 });
 
-test('evaluateEpisode enforces all 4 hard criteria, low-accuracy hint, idempotency, and null safety', () => {
-  const noCat = makePassingEpisode();
-  noCat.criteria.verification = { done: true, blockerCategories: ['无效类'], noBlockersConfirmed: false };
-  assert.equal(evaluateEpisode(noCat).passed, false);
-  assert.ok(evaluateEpisode(noCat).codes.includes('VERIFICATION_NO_CATEGORY'));
+test('evaluateEpisode：复述窗口按时长分档，≤240 秒为 [30,60]', () => {
+  const ep = makeEpisode({ durationSec: 240 });
+  ep.criteria.retelling.durationSec = 30;
+  const res = evaluateEpisode(ep);
+  assert.deepEqual(res.retellWindowSec, [30, 60]);
+  assert.equal(res.passed, true);
 
-  noCat.criteria.verification.noBlockersConfirmed = true;
-  assert.equal(evaluateEpisode(noCat).passed, true);
-
-  const lowAcc = makePassingEpisode({ dictationAccuracy: 0.42 });
-  assert.equal(evaluateEpisode(lowAcc).lowAccuracyHint, true);
-
-  const doneEp = makeCompleted(1);
-  const doneEv = evaluateEpisode(doneEp);
-  assert.equal(doneEv.passed, true);
-  assert.equal(doneEv.alreadyCompleted, true);
-  assert.equal(doneEv.canMarkComplete, false);
-
-  const invalid = evaluateEpisode(null);
-  assert.equal(invalid.ok, false);
-  assert.equal(invalid.error, 'INVALID_EPISODE');
+  const ep241 = makeEpisode({ durationSec: 241 });
+  assert.deepEqual(evaluateEpisode(ep241).retellWindowSec, [60, 120]);
 });
 
-/* ---------- 2. 升降档信号引擎（computeProgressionAdvice） ---------- */
+test('evaluateEpisode：复述 59 / 121 秒分别命中过短与过长', () => {
+  const short = makeEpisode();
+  short.criteria.retelling.durationSec = 59;
+  const r1 = evaluateEpisode(short);
+  assert.equal(r1.passed, false);
+  assert.ok(r1.codes.includes('RETELL_TOO_SHORT'));
+  assert.equal(r1.canMarkComplete, false);
 
-test('computeProgressionAdvice triggers Stage 1 -> Stage 2 signal after 3 consecutive non-hard completed episodes', () => {
-  const eps = [makeCompleted(1), makeCompleted(2), makeCompleted(3)];
-  const advice = computeProgressionAdvice(eps, [], { ...DEFAULT_ENGLISH_SETTINGS, stage: 1 });
-  assert.equal(advice.ok, true);
+  const long = makeEpisode();
+  long.criteria.retelling.durationSec = 121;
+  const r2 = evaluateEpisode(long);
+  assert.ok(r2.codes.includes('RETELL_TOO_LONG'));
+  assert.match(r2.suggestedAction, /60–120/);
+});
+
+test('evaluateEpisode：正确率 <0.5 触发 lowAccuracyHint，0.5 不触发', () => {
+  const low = makeEpisode();
+  low.dictationAccuracy = 0.4;
+  assert.equal(evaluateEpisode(low).lowAccuracyHint, true);
+
+  const edge = makeEpisode();
+  edge.dictationAccuracy = 0.5;
+  assert.equal(evaluateEpisode(edge).lowAccuracyHint, false);
+});
+
+test('evaluateEpisode：已完成篇目幂等，非法入参不抛异常', () => {
+  const done = evaluateEpisode(completed(1));
+  assert.equal(done.passed, true);
+  assert.equal(done.alreadyCompleted, true);
+  assert.equal(done.canMarkComplete, false);
+
+  const bad = evaluateEpisode(null);
+  assert.equal(bad.ok, false);
+  assert.equal(bad.passed, false);
+  assert.ok(bad.codes.includes('INVALID_EPISODE'));
+});
+
+test('evaluateEpisode：零卡点需显式确认，非法归类值不计入', () => {
+  const noBlocker = makeEpisode();
+  noBlocker.criteria.verification = { done: true, blockerCategories: [], noBlockersConfirmed: true };
+  assert.equal(evaluateEpisode(noBlocker).checks.verification, true);
+
+  const illegal = makeEpisode();
+  illegal.criteria.verification = { done: true, blockerCategories: ['grammar'], noBlockersConfirmed: false };
+  const res = evaluateEpisode(illegal);
+  assert.equal(res.checks.verification, false);
+  assert.ok(res.codes.includes('VERIFICATION_NO_CATEGORY'));
+});
+
+/* ============================ 2. 升级 / 降档判定 ============================ */
+
+test('3 篇连续达标且不吃力 → upgrade 到阶段二', () => {
+  const settings = { ...DEFAULT_ENGLISH_SETTINGS, stage: 1 };
+  const advice = computeProgressionAdvice([completed(1), completed(2), completed(3)], [], settings);
   assert.equal(advice.decision, 'upgrade');
   assert.equal(advice.toStage, 2);
+  assert.equal(advice.remainingForUpgrade, 0);
   assert.equal(advice.counters.passStreak, 3);
-
-  // 第 3 篇标记“吃力完成”会打断升级连胜
-  eps[2].effortLevel = 'hard';
-  const hardAdvice = computeProgressionAdvice(eps, [], { ...DEFAULT_ENGLISH_SETTINGS, stage: 1 });
-  assert.equal(hardAdvice.decision, 'hold');
-  assert.equal(hardAdvice.counters.passStreak, 0);
+  assert.ok(advice.signals.some((s) => s.code === 'UPGRADE_TO_STAGE2'));
 });
 
-test('computeProgressionAdvice blocks upgrade on 2 consecutive unclosed weeks without mutating stage', () => {
-  const eps = [makeCompleted(1), makeCompleted(2), makeCompleted(3)];
-  const wr = [
-    { weekNo: 1, meetsCompletion: false, decision: 'keep' },
-    { weekNo: 2, meetsCompletion: false, decision: 'keep' },
-  ];
-  const advice = computeProgressionAdvice(eps, wr, { ...DEFAULT_ENGLISH_SETTINGS, stage: 1 });
+test('只有 2 篇达标 → hold，还需 1 篇', () => {
+  const advice = computeProgressionAdvice([completed(1), completed(2)], [], { ...DEFAULT_ENGLISH_SETTINGS, stage: 1 });
   assert.equal(advice.decision, 'hold');
-  assert.equal(advice.blocksUpgrade, true);
-  assert.equal(advice.toStage, 1);
-  assert.ok(advice.signals.some((s) => s.code === 'NO_CLOSE_2_WEEKS'));
+  assert.equal(advice.remainingForUpgrade, 1);
+  assert.equal(advice.counters.passStreak, 2);
 });
 
-test('computeProgressionAdvice signals downgrade/split after 2 consecutive shadowing failures and low accuracy advisory', () => {
-  const fail1 = makePassingEpisode({ seq: 1, status: 'archived', weekClosedAt: '2026-11-08', progressionTag: 'downgrade' });
-  fail1.criteria.shadowing.offScriptInSync = false;
-  const fail2 = makePassingEpisode({ seq: 2, status: 'active', weekClosedAt: '2026-11-15', progressionTag: 'downgrade', dictationAccuracy: 0.4 });
-  fail2.criteria.shadowing.offScriptInSync = false;
+test('最后一篇标记 hard 会打断 passStreak', () => {
+  const advice = computeProgressionAdvice(
+    [completed(1), completed(2), completed(3, { effortLevel: 'hard' })],
+    [],
+    { ...DEFAULT_ENGLISH_SETTINGS, stage: 1 },
+  );
+  assert.equal(advice.decision, 'hold');
+  assert.equal(advice.counters.passStreak, 0);
+  assert.equal(advice.remainingForUpgrade, 3);
+});
 
-  const s1 = computeProgressionAdvice([fail1, fail2], [], { ...DEFAULT_ENGLISH_SETTINGS, stage: 1 });
+test('连续 2 篇脱稿失败 → downgrade，阶段一提示拆段、阶段二提示回退', () => {
+  const failShadow = (seq) => {
+    const ep = completed(seq);
+    ep.criteria.shadowing.offScriptInSync = false;
+    return ep;
+  };
+  const s1 = computeProgressionAdvice([failShadow(1), failShadow(2)], [], { ...DEFAULT_ENGLISH_SETTINGS, stage: 1 });
   assert.equal(s1.decision, 'downgrade');
+  assert.equal(s1.toStage, 1);
   assert.ok(s1.signals.some((s) => s.code === 'DOWNGRADE_SPLIT_SEGMENT'));
-  assert.ok(s1.signals.some((s) => s.code === 'LOW_ACCURACY_SHORTEN'));
 
-  const s2 = computeProgressionAdvice([fail1, fail2], [], { ...DEFAULT_ENGLISH_SETTINGS, stage: 2 });
+  const s2 = computeProgressionAdvice([failShadow(1), failShadow(2)], [], { ...DEFAULT_ENGLISH_SETTINGS, stage: 2 });
   assert.equal(s2.decision, 'downgrade');
   assert.equal(s2.toStage, 1);
   assert.ok(s2.signals.some((s) => s.code === 'DOWNGRADE_TO_STAGE1'));
 });
 
-test('computeProgressionAdvice unlocks 8-10m optional challenge only after 5 explicitly recorded easy Stage 2 episodes', () => {
-  const epsNormal = [1, 2, 3, 4, 5].map((n) => makeCompleted(n, { stage: 2, effortLevel: 'normal' }));
-  const normalAdv = computeProgressionAdvice(epsNormal, [], { ...DEFAULT_ENGLISH_SETTINGS, stage: 2 });
-  assert.equal(normalAdv.challengeUnlocked, false);
-
-  const epsEasy = [1, 2, 3, 4, 5].map((n) => makeCompleted(n, { stage: 2, effortLevel: 'easy' }));
-  const easyAdv = computeProgressionAdvice(epsEasy, [], { ...DEFAULT_ENGLISH_SETTINGS, stage: 2 });
-  assert.equal(easyAdv.challengeUnlocked, true);
-  assert.ok(easyAdv.signals.some((s) => s.code === 'CHALLENGE_UNLOCKED'));
+test('连续 2 周未闭环 → blocksUpgrade，即使 3 篇达标也不升级', () => {
+  const reviews = [
+    { weekNo: 1, meetsCompletion: false },
+    { weekNo: 2, meetsCompletion: false },
+  ];
+  const advice = computeProgressionAdvice(
+    [completed(1), completed(2), completed(3)],
+    reviews,
+    { ...DEFAULT_ENGLISH_SETTINGS, stage: 1 },
+  );
+  assert.equal(advice.blocksUpgrade, true);
+  assert.equal(advice.decision, 'hold');
+  assert.equal(advice.counters.noCloseWeeks, 2);
+  assert.ok(advice.signals.some((s) => s.code === 'NO_CLOSE_2_WEEKS'));
 });
 
-/* ---------- 3. 滚动复习池确定性排序（rankReviewPool） ---------- */
+test('阶段二连续 5 篇 easy → 解锁可选挑战但仍是 hold', () => {
+  const eps = [1, 2, 3, 4, 5].map((seq) => completed(seq, { stage: 2, effortLevel: 'easy' }));
+  const advice = computeProgressionAdvice(eps, [], { ...DEFAULT_ENGLISH_SETTINGS, stage: 2 });
+  assert.equal(advice.challengeUnlocked, true);
+  assert.equal(advice.decision, 'hold');
+  assert.equal(advice.toStage, 2);
+  assert.equal(advice.counters.easyStreak, 5);
+  assert.ok(advice.signals.some((s) => s.code === 'CHALLENGE_UNLOCKED'));
+});
 
-test('rankReviewPool strictly orders completed episodes by weak/unreviewed > blockers > staleness > seq', () => {
-  const activeOnly = makePassingEpisode({ seq: 9, status: 'active' });
-  const strongManyBlockers = makeCompleted(1, {
-    review: { reviewCount: 2, retellScore: 5, lastReviewedAt: '2026-11-30' },
-    errorCounts: { vocab: 20, liaison: 5, structure: 0, attention: 0 },
-  });
-  const weakNoBlockers = makeCompleted(2, {
-    review: { reviewCount: 1, retellScore: 1, lastReviewedAt: '2026-11-30' },
-    errorCounts: { vocab: 0, liaison: 0, structure: 0, attention: 0 },
-  });
-  const weakMoreBlockers = makeCompleted(3, {
-    review: { reviewCount: 1, retellScore: 2, lastReviewedAt: '2026-11-30' },
-    errorCounts: { vocab: 8, liaison: 2, structure: 0, attention: 0 },
-  });
-  const mediumOlder = makeCompleted(4, {
-    review: { reviewCount: 1, retellScore: 3, lastReviewedAt: '2026-11-01' },
-    errorCounts: { vocab: 2, liaison: 0, structure: 0, attention: 0 },
-  });
-  const mediumNewer = makeCompleted(5, {
-    review: { reviewCount: 1, retellScore: 3, lastReviewedAt: '2026-11-28' },
-    errorCounts: { vocab: 2, liaison: 0, structure: 0, attention: 0 },
-  });
+test('当前篇正确率 <50% 产出 LOW_ACCURACY_SHORTEN 信号；同时满足升级时 summary 优先展示主决策', () => {
+  const active = makeEpisode({ seq: 4 });
+  active.dictationAccuracy = 0.4;
+  const adviceOnlyLow = computeProgressionAdvice([active], [], { ...DEFAULT_ENGLISH_SETTINGS, stage: 1 });
+  assert.ok(adviceOnlyLow.signals.some((s) => s.code === 'LOW_ACCURACY_SHORTEN'));
+  assert.equal(adviceOnlyLow.decision, 'hold');
 
-  const ranked = rankReviewPool(
-    [activeOnly, strongManyBlockers, weakNoBlockers, weakMoreBlockers, mediumOlder, mediumNewer],
-    '2026-12-01'
+  const adviceBoth = computeProgressionAdvice(
+    [completed(1), completed(2), completed(3), active],
+    [],
+    { ...DEFAULT_ENGLISH_SETTINGS, stage: 1 },
   );
+  assert.equal(adviceBoth.decision, 'upgrade');
+  assert.match(adviceBoth.summary, /升级/);
+});
 
-  // active 不入池
-  assert.equal(ranked.length, 5);
+test('非法阶段配置返回 ok:false / INVALID_STAGE', () => {
+  const advice = computeProgressionAdvice([completed(1)], [], { ...DEFAULT_ENGLISH_SETTINGS, stage: 3 });
+  assert.equal(advice.ok, false);
+  assert.equal(advice.error, 'INVALID_STAGE');
+  assert.equal(advice.decision, 'hold');
+});
+
+/* ============================ 3. 复习池排序 ============================ */
+
+test('复习池：未复习（tier 3）压过卡点多的已复习篇（tier 1）', () => {
+  const heavy = completed(1, {
+    review: { lastReviewedAt: '2026-11-20', reviewCount: 2, retellScore: 5 },
+    errorCounts: { vocab: 30, liaison: 0, structure: 0, attention: 0 },
+  });
+  const never = completed(2, { review: { lastReviewedAt: null, reviewCount: 0, retellScore: null } });
+  const ranked = rankReviewPool([heavy, never], '2026-12-01');
+  assert.equal(ranked[0].episodeId, 'EP002');
+  assert.equal(ranked[0].tier, 3);
+  assert.equal(ranked[0].reason, 'never_reviewed');
+  assert.ok(ranked[0].score > ranked[1].score);
+});
+
+test('复习池：同 tier 时卡点多的优先', () => {
+  const few = completed(1, {
+    review: { lastReviewedAt: '2026-11-30', reviewCount: 1, retellScore: 3 },
+    errorCounts: { vocab: 1, liaison: 0, structure: 0, attention: 0 },
+  });
+  const many = completed(2, {
+    review: { lastReviewedAt: '2026-11-30', reviewCount: 1, retellScore: 3 },
+    errorCounts: { vocab: 5, liaison: 2, structure: 2, attention: 0 },
+  });
+  const ranked = rankReviewPool([few, many], '2026-12-01');
+  assert.equal(ranked[0].episodeId, 'EP002');
+  assert.equal(ranked[0].blockers, 9);
+  assert.equal(ranked[0].reason, 'many_blockers');
+});
+
+test('复习池：同 tier 同卡点，时间久的优先', () => {
+  const recent = completed(1, { review: { lastReviewedAt: '2026-11-28', reviewCount: 1, retellScore: 5 } });
+  const old = completed(2, { review: { lastReviewedAt: '2026-11-11', reviewCount: 1, retellScore: 5 } });
+  const ranked = rankReviewPool([recent, old], '2026-12-01');
+  assert.equal(ranked[0].episodeId, 'EP002');
+  assert.equal(ranked[0].daysSince, 20);
+  assert.equal(ranked[0].reason, 'stale');
+});
+
+test('复习池：today 早于完成日时 daysSince 夹到 0，不出现负分', () => {
+  const ep = completed(1, { completedAt: '2026-11-01', review: { lastReviewedAt: null, reviewCount: 0, retellScore: null } });
+  const [row] = rankReviewPool([ep], '2026-10-01');
+  assert.equal(row.daysSince, 0);
+  assert.equal(row.score, 3 * 1000000);
+});
+
+test('复习池：只收 completed；同分按 seq 升序，不修改入参', () => {
+  const active = makeEpisode({ seq: 9 });
+  const a = completed(2);
+  const b = completed(1);
+  const eps = [active, a, b];
+  const snapshot = structuredClone(eps);
+  const ranked = rankReviewPool(eps, '2026-12-01');
+  assert.equal(ranked.length, 2);
+  assert.deepEqual(ranked.map((r) => r.episodeId), ['EP001', 'EP002']);
+  assert.deepEqual(eps, snapshot);
+});
+
+/* ============================ 4. 周期提醒 ============================ */
+
+test('周序号：周期首日 2026-10-28 落在第 1 周周三，锚点周一 10-26', () => {
+  const info = getCycleReminders([], DEFAULT_ENGLISH_SETTINGS, '2026-10-28');
+  assert.equal(info.ok, true);
+  assert.equal(info.week1Monday, '2026-10-26');
+  assert.equal(info.weekNo, 1);
+  assert.equal(info.dayOfWeek, 3);
+  assert.equal(info.completedCount, 0);
   assert.deepEqual(
-    ranked.map((r) => r.episodeId),
-    ['EP003', 'EP002', 'EP004', 'EP005', 'EP001']
+    { due: info.every4.due, batchEnd: info.every4.batchEnd, next: info.every4.nextDueAtCount },
+    { due: false, batchEnd: 0, next: 4 },
   );
 });
 
-/* ---------- 4. 周期提醒（每 4 篇滚动、每 12 周缓冲周、独立年度分母、4 里程碑） ---------- */
+test('每 4 篇滚动复习：满 4 未复习则 due，全部复习后顺延到第 8 篇', () => {
+  const four = [1, 2, 3, 4].map((seq) => completed(seq));
+  const due = getCycleReminders(four, DEFAULT_ENGLISH_SETTINGS, '2026-12-01');
+  assert.equal(due.every4.due, true);
+  assert.equal(due.every4.batchEnd, 4);
+  assert.equal(due.every4.remaining, 4);
+  assert.equal(due.every4.nextDueAtCount, 8);
+  assert.deepEqual(due.every4.batchEpisodeIds, ['EP001', 'EP002', 'EP003', 'EP004']);
+  assert.ok(due.reminders.some((r) => r.code === 'REVIEW_4_DUE'));
 
-test('getCycleReminders computes every-4 rolling batch, 12-week buffer week, and milestones accurately', () => {
-  const settings = { ...DEFAULT_ENGLISH_SETTINGS, annualStartDate: '2026-10-28', annualEndDate: '2027-10-27' };
-  const eps4 = [1, 2, 3, 4].map((n) => makeCompleted(n, { review: { reviewCount: 0, retellScore: null, lastReviewedAt: null } }));
-  eps4[3].review.reviewCount = 1;
-
-  const rem = getCycleReminders(eps4, settings, '2026-12-01');
-  assert.equal(rem.ok, true);
-  assert.equal(rem.week1Monday, '2026-10-26');
-  assert.equal(rem.every4.due, true);
-  assert.equal(rem.every4.remaining, 3);
-  assert.equal(rem.milestones[0].reached, true); // M1
-  assert.equal(rem.milestones[1].reached, true); // M4
-  assert.equal(rem.milestones[2].reached, false); // M12
-
-  // 全部复习完后不再提醒，等待第 8 篇
-  eps4.forEach((e) => { e.review.reviewCount = 1; });
-  const remCleared = getCycleReminders(eps4, settings, '2026-12-01');
-  assert.equal(remCleared.every4.due, false);
-  assert.equal(remCleared.every4.nextDueAtCount, 8);
-
-  // 第 12 周（2026-10-26 + 11*7 = 2027-01-11 起为第 12 周）
-  const remBuffer = getCycleReminders(eps4, settings, '2027-01-13');
-  assert.equal(remBuffer.weekNo, 12);
-  assert.equal(remBuffer.bufferWeek.isBufferWeek, true);
-
-  // 非法日期保护
-  const badDate = getCycleReminders([], settings, '2026-02-30');
-  assert.equal(badDate.ok, false);
-  assert.equal(badDate.error, 'INVALID_DATE');
-});
-
-/* ---------- 5. 今日计划融合节奏（周六 30+60、周日不新开、轻练标记、3 天中断恢复） ---------- */
-
-test('getTodayPlan fuses Saturday 90m combo, marks 10m light / 15m quick_review separately, and triggers 3-day recovery', () => {
-  const ep = makePassingEpisode();
-  const satPlan = getTodayPlan({ dayOfWeek: 6, activeEpisode: ep, recentCheckins: [], requestedMode: 'normal', today: '2026-10-31' });
-  assert.equal(satPlan.mode, 'saturday_combo');
-  assert.equal(satPlan.totalMinutes, 90);
-  assert.equal(satPlan.countsAsFull, true);
-
-  const lightPlan = getTodayPlan({ dayOfWeek: 1, activeEpisode: ep, recentCheckins: [], requestedMode: 'light', today: '2026-11-02' });
-  assert.equal(lightPlan.totalMinutes, 10);
-  assert.equal(lightPlan.countsAsFull, false);
-  assert.ok(lightPlan.warnings.includes('LIGHT_MODE_NO_NEW_DICTATION'));
-  assert.equal(lightPlan.tasks.some((t) => t.id === 'dictation'), false);
-
-  const quickRev = getTodayPlan({ dayOfWeek: 3, activeEpisode: ep, recentCheckins: [], requestedMode: 'quick_review', today: '2026-11-04' });
-  assert.equal(quickRev.totalMinutes, 15);
-  assert.equal(quickRev.countsAsFull, false);
-
-  // 连续 3 天未打卡触发自动恢复并承接 nextStart
-  const recoveryPlan = getTodayPlan({
-    dayOfWeek: 4,
-    activeEpisode: ep,
-    recentCheckins: [{ date: '2026-11-01', actualMinutes: 30, nextStart: '从 1:20 继续听写' }],
-    requestedMode: 'normal',
-    today: '2026-11-04',
+  const reviewed = four.map((ep) => {
+    ep.review = { lastReviewedAt: '2026-12-01', reviewCount: 1, retellScore: 3 };
+    return ep;
   });
-  assert.equal(recoveryPlan.mode, 'recovery');
-  assert.equal(recoveryPlan.recovery.triggered, true);
-  assert.equal(recoveryPlan.carriedOver, '从 1:20 继续听写');
-  assert.ok(recoveryPlan.warnings.includes('INTERRUPTION_3D'));
-
-  // 周日不新开听写
-  const unfinishedEp = makePassingEpisode();
-  unfinishedEp.criteria.shadowing.offScriptInSync = false;
-  const sunPlan = getTodayPlan({ dayOfWeek: 7, activeEpisode: unfinishedEp, recentCheckins: [], requestedMode: 'normal', today: '2026-11-01' });
-  assert.equal(sunPlan.tasks.some((t) => t.id === 'dictation'), false);
-  assert.equal(sunPlan.tasks.some((t) => t.makeup === true), true);
+  const done = getCycleReminders(reviewed, DEFAULT_ENGLISH_SETTINGS, '2026-12-01');
+  assert.equal(done.every4.due, false);
+  assert.equal(done.every4.remaining, 0);
+  assert.equal(done.every4.nextDueAtCount, 8);
 });
 
-/* ---------- 6. JSON 备份校验与迁移（防损坏、防原型污染、防数据静默缩水） ---------- */
+test('每 4 篇批次里只差 1 篇未复习 → remaining 为 1', () => {
+  const four = [1, 2, 3, 4].map((seq) => completed(seq));
+  four.slice(0, 3).forEach((ep) => {
+    ep.review = { lastReviewedAt: '2026-11-30', reviewCount: 1, retellScore: 3 };
+  });
+  const info = getCycleReminders(four, DEFAULT_ENGLISH_SETTINGS, '2026-12-01');
+  assert.equal(info.every4.due, true);
+  assert.equal(info.every4.remaining, 1);
+});
 
-test('safeJsonParse and validateBackup reject malformed, future-version, duplicate, invalid-date, and prototype-pollution payloads', () => {
-  assert.equal(safeJsonParse('{"__proto__": {"polluted": true}}').ok, false);
-  assert.equal(safeJsonParse('{broken json').ok, false);
+test('第 12 周为缓冲复习周，第 13 周恢复', () => {
+  const w12 = getCycleReminders([], DEFAULT_ENGLISH_SETTINGS, '2027-01-11');
+  assert.equal(w12.weekNo, 12);
+  assert.equal(w12.bufferWeek.isBufferWeek, true);
+  assert.equal(w12.bufferWeek.nextBufferWeekNo, 12);
+  assert.ok(w12.reminders.some((r) => r.code === 'BUFFER_WEEK'));
 
-  const validState = createInitialState('2026-10-28');
-  const okRes = validateBackup(validState, validState, '2026-11-28');
-  assert.equal(okRes.ok, true);
-  assert.equal(okRes.errors.length, 0);
+  const w13 = getCycleReminders([], DEFAULT_ENGLISH_SETTINGS, '2027-01-18');
+  assert.equal(w13.weekNo, 13);
+  assert.equal(w13.bufferWeek.isBufferWeek, false);
+  assert.equal(w13.bufferWeek.nextBufferWeekNo, 24);
+});
 
-  // 更高 schemaVersion 被拒绝
-  const futureVer = { ...structuredClone(validState), schemaVersion: SCHEMA_VERSION + 5 };
-  const futureRes = validateBackup(futureVer);
-  assert.equal(futureRes.ok, false);
-  assert.ok(futureRes.errors.some((e) => e.code === 'BACKUP_TOO_NEW'));
+test('周期未开始 → notStarted 且 weekNo 0', () => {
+  const info = getCycleReminders([], DEFAULT_ENGLISH_SETTINGS, '2026-10-20');
+  assert.equal(info.notStarted, true);
+  assert.equal(info.weekNo, 0);
+  assert.ok(info.reminders.some((r) => r.code === 'CYCLE_NOT_STARTED'));
+});
 
-  // 重复 EP001 与非法日历日期 2026-02-30 与越界评分
-  const badPayload = structuredClone(validState);
-  badPayload.english.episodes.push(structuredClone(badPayload.english.episodes[0]));
-  badPayload.english.episodes[0].startedAt = '2026-02-30';
-  badPayload.english.episodes[0].review.retellScore = 9;
-  const badRes = validateBackup(badPayload);
-  assert.equal(badRes.ok, false);
-  assert.ok(badRes.errors.some((e) => e.code === 'DUPLICATE_EP_ID'));
-  assert.ok(badRes.errors.some((e) => e.code === 'INVALID_DATE'));
-  assert.ok(badRes.errors.some((e) => e.code === 'INVALID_RETELL_SCORE'));
+test('里程碑按篇数点亮：12 篇时 M12 命中、M30 仍差 18 篇', () => {
+  const eps = Array.from({ length: 12 }, (_, i) => completed(i + 1));
+  const info = getCycleReminders(eps, DEFAULT_ENGLISH_SETTINGS, '2026-12-01');
+  const m12 = info.milestones.find((m) => m.target === 12);
+  const m30 = info.milestones.find((m) => m.target === 30);
+  assert.equal(info.completedCount, 12);
+  assert.equal(m12.reached, true);
+  assert.equal(m12.remaining, 0);
+  assert.equal(m30.reached, false);
+  assert.equal(m30.remaining, 18);
+});
 
-  // 完成篇数减少触发二次确认标记
-  const richerCurrent = structuredClone(validState);
-  richerCurrent.english.episodes = [makeCompleted(1), makeCompleted(2)];
-  const reductionRes = validateBackup(validState, richerCurrent, '2026-11-28');
-  assert.equal(reductionRes.ok, true);
-  assert.equal(reductionRes.needsReductionConfirm, true);
-  assert.ok(reductionRes.warnings.some((w) => w.code === 'DATA_REDUCTION'));
+test('非法日历日期（2026-02-30）→ INVALID_DATE，不抛异常', () => {
+  const info = getCycleReminders([], DEFAULT_ENGLISH_SETTINGS, '2026-02-30');
+  assert.equal(info.ok, false);
+  assert.equal(info.error, 'INVALID_DATE');
+});
 
-  // 0 -> 1 迁移不崩溃
-  const legacy = { app: APP_ID, schemaVersion: 0, english: { episodes: [] } };
-  const migrated = migrateState(legacy);
-  assert.equal(migrated.state.schemaVersion, SCHEMA_VERSION);
-  assert.equal(migrated.state.skillSystem.skills.length, 3);
+/* ============================ 5. 今日计划 ============================ */
+
+test('周一标准模式：30 分钟，三件套 盲听/听写/卡点', () => {
+  const plan = getTodayPlan({
+    dayOfWeek: 1,
+    activeEpisode: makeEpisode({ seq: 1 }),
+    recentCheckins: [],
+    requestedMode: 'normal',
+    today: TODAY,
+  });
+  assert.equal(plan.ok, true);
+  assert.equal(plan.mode, 'normal');
+  assert.equal(plan.countsAsFull, true);
+  assert.equal(plan.totalMinutes, 30);
+  assert.deepEqual(plan.tasks.map((t) => t.id), ['blind_listen', 'dictation', 'blocker_note']);
+  assert.equal(plan.tasks.reduce((s, t) => s + t.minutes, 0), 30);
+});
+
+test('周六 normal 自动升级为 90 分钟综合块（30 验收 + 60 可选加练）', () => {
+  const plan = getTodayPlan({
+    dayOfWeek: 6,
+    activeEpisode: makeEpisode({ seq: 1 }),
+    recentCheckins: [],
+    requestedMode: 'normal',
+    today: '2026-11-07',
+  });
+  assert.equal(plan.mode, 'saturday_combo');
+  assert.equal(plan.totalMinutes, 90);
+  assert.equal(plan.countsAsFull, true);
+  assert.equal(plan.tasks.reduce((s, t) => s + t.minutes, 0), 90);
+  assert.ok(plan.tasks.some((t) => t.optional === true));
+});
+
+test('10 分钟轻练与 15 分钟快速复习都不计完整训练、且不新开听写', () => {
+  const light = getTodayPlan({
+    dayOfWeek: 1,
+    activeEpisode: makeEpisode({ seq: 1 }),
+    recentCheckins: [],
+    requestedMode: 'light',
+    today: TODAY,
+  });
+  assert.equal(light.mode, 'light');
+  assert.equal(light.countsAsFull, false);
+  assert.equal(light.totalMinutes, 10);
+  assert.ok(light.warnings.includes('LIGHT_MODE_NO_NEW_DICTATION'));
+  assert.ok(!light.tasks.some((t) => t.id === 'dictation'));
+
+  const quick = getTodayPlan({
+    dayOfWeek: 1,
+    activeEpisode: makeEpisode({ seq: 1 }),
+    recentCheckins: [],
+    requestedMode: 'quick_review',
+    today: TODAY,
+  });
+  assert.equal(quick.mode, 'quick_review');
+  assert.equal(quick.countsAsFull, false);
+  assert.equal(quick.totalMinutes, 15);
+  assert.ok(quick.warnings.includes('QUICK_REVIEW_MODE'));
+});
+
+test('连续 3 天未打卡自动切 recovery 并给 INTERRUPTION_3D 提示', () => {
+  const plan = getTodayPlan({
+    dayOfWeek: 3,
+    activeEpisode: makeEpisode({ seq: 1 }),
+    recentCheckins: [{ date: '2026-11-24', actualMinutes: 30 }],
+    requestedMode: 'normal',
+    today: '2026-11-27',
+  });
+  assert.equal(plan.mode, 'recovery');
+  assert.equal(plan.recovery.daysSinceStudy, 3);
+  assert.ok(plan.warnings.includes('INTERRUPTION_3D'));
+  assert.deepEqual(plan.tasks.map((t) => t.id), ['blind_listen', 'shadow_script', 'retell']);
+  assert.equal(plan.totalMinutes, 30);
+});
+
+test('中断 2 天不触发 recovery，仍走周三标准节奏', () => {
+  const plan = getTodayPlan({
+    dayOfWeek: 3,
+    activeEpisode: makeEpisode({ seq: 1 }),
+    recentCheckins: [{ date: '2026-11-25', actualMinutes: 30 }],
+    requestedMode: 'normal',
+    today: '2026-11-27',
+  });
+  assert.equal(plan.mode, 'normal');
+  assert.equal(plan.recovery.triggered, false);
+  assert.deepEqual(plan.tasks.map((t) => t.id), ['verify', 'classify']);
+});
+
+test('周日未闭环 → 补齐项全部标记 makeup，绝不出现听写', () => {
+  const failing = createEpisode({ seq: 1, stage: 1 });
+  const plan = getTodayPlan({
+    dayOfWeek: 7,
+    activeEpisode: failing,
+    recentCheckins: [],
+    requestedMode: 'normal',
+    today: '2026-11-08',
+  });
+  assert.equal(plan.mode, 'normal');
+  assert.equal(plan.totalMinutes, 30);
+  assert.deepEqual(plan.tasks.map((t) => t.id), ['shadow_offscript', 'retell', 'weekly_review']);
+  assert.equal(plan.tasks[0].makeup, true);
+  assert.equal(plan.tasks[1].makeup, true);
+  assert.ok(!plan.tasks.some((t) => t.id === 'dictation'));
+});
+
+test('周日已闭环 → 滚动复习 + 周复盘，同样不新开听写', () => {
+  const plan = getTodayPlan({
+    dayOfWeek: 7,
+    activeEpisode: makeEpisode({ seq: 1 }),
+    recentCheckins: [],
+    requestedMode: 'normal',
+    rankedPool: [{ episodeId: 'EP000', title: '旧篇' }],
+    today: '2026-11-08',
+  });
+  assert.deepEqual(plan.tasks.map((t) => t.id), ['review', 'weekly_review']);
+  assert.ok(!plan.tasks.some((t) => t.id === 'dictation'));
+});
+
+test('承接昨日：carriedOver 取最近一条 nextStart；无当前篇给 NO_ACTIVE_EPISODE', () => {
+  const plan = getTodayPlan({
+    dayOfWeek: 4,
+    activeEpisode: null,
+    recentCheckins: [{ date: '2026-11-01', actualMinutes: 30, nextStart: '明天从 0:40 继续听写' }],
+    requestedMode: 'normal',
+    today: TODAY,
+  });
+  assert.equal(plan.carriedOver, '明天从 0:40 继续听写');
+  assert.ok(plan.warnings.includes('NO_ACTIVE_EPISODE'));
+  assert.equal(plan.episode, null);
+});
+
+test('缓冲周优先清复习池；非法星期返回 INVALID_DAY_OF_WEEK', () => {
+  const plan = getTodayPlan({
+    dayOfWeek: 3,
+    activeEpisode: makeEpisode({ seq: 1 }),
+    recentCheckins: [],
+    requestedMode: 'normal',
+    rankedPool: [{ episodeId: 'EP002', title: '旧篇' }],
+    today: TODAY,
+    isBufferWeek: true,
+  });
+  assert.ok(plan.warnings.includes('BUFFER_WEEK_ACTIVE'));
+  assert.equal(plan.totalMinutes, 30);
+  assert.ok(plan.tasks.some((t) => t.id === 'review'));
+
+  assert.equal(getTodayPlan({ dayOfWeek: 8 }).error, 'INVALID_DAY_OF_WEEK');
+  assert.equal(getTodayPlan({ dayOfWeek: 0 }).error, 'INVALID_DAY_OF_WEEK');
+});
+
+/* ============================ 6. 备份校验与迁移 ============================ */
+
+test('safeJsonParse：正常解析 / 语法错误 / 原型污染三类输入', () => {
+  const ok = safeJsonParse('{"a":1}');
+  assert.equal(ok.ok, true);
+  assert.equal(ok.data.a, 1);
+
+  const broken = safeJsonParse('{bad json');
+  assert.equal(broken.ok, false);
+  assert.equal(broken.code, 'INVALID_JSON');
+
+  const polluted = safeJsonParse('{"__proto__":{"polluted":true}}');
+  assert.equal(polluted.ok, false);
+  assert.equal(polluted.code, 'PROTOTYPE_POLLUTION');
+
+  assert.equal(safeJsonParse(123).ok, false);
+});
+
+test('validateBackup：初始状态可通过，且统计篇数为 1', () => {
+  const res = validateBackup(createInitialState('2026-10-28'), null, '2026-11-28');
+  assert.equal(res.ok, true);
+  assert.equal(res.errors.length, 0);
+  assert.equal(res.stats.episodes, 1);
+  assert.equal(res.stats.completed, 0);
+  assert.equal(res.needsReductionConfirm, false);
+  assert.equal(res.normalized.schemaVersion, SCHEMA_VERSION);
+
+  const badRoot = validateBackup(null, null, '2026-11-28');
+  assert.equal(badRoot.ok, false);
+  assert.equal(badRoot.errors[0].code, 'INVALID_ROOT');
+});
+
+test('validateBackup：schemaVersion 高于当前版本直接拒绝', () => {
+  const state = createInitialState('2026-10-28');
+  state.schemaVersion = SCHEMA_VERSION + 1;
+  const res = validateBackup(state, null, '2026-11-28');
+  assert.equal(res.ok, false);
+  assert.ok(res.errors.some((e) => e.code === 'BACKUP_TOO_NEW'));
+});
+
+test('validateBackup：重复 EP id 与非法日历日期都进 errors', () => {
+  const dup = createInitialState('2026-10-28');
+  dup.english.episodes.push(structuredClone(dup.english.episodes[0]));
+  const r1 = validateBackup(dup, null, '2026-11-28');
+  assert.equal(r1.ok, false);
+  assert.ok(r1.errors.some((e) => e.code === 'DUPLICATE_EP_ID'));
+
+  const badDate = createInitialState('2026-10-28');
+  badDate.english.episodes[0].startedAt = '2026-02-30';
+  const r2 = validateBackup(badDate, null, '2026-11-28');
+  assert.equal(r2.ok, false);
+  assert.ok(r2.errors.some((e) => e.code === 'INVALID_DATE'));
+});
+
+test('validateBackup：复述评分越界 / 断链引用 / 多篇 active 均被拦截', () => {
+  const badScore = createInitialState('2026-10-28');
+  badScore.english.episodes[0].review.retellScore = 9;
+  assert.ok(validateBackup(badScore, null, '2026-11-28').errors.some((e) => e.code === 'INVALID_RETELL_SCORE'));
+
+  const brokenRef = createInitialState('2026-10-28');
+  brokenRef.english.dailyCheckins = [{ date: '2026-10-29', episodeId: 'EP999', actualMinutes: 30 }];
+  assert.ok(validateBackup(brokenRef, null, '2026-11-28').errors.some((e) => e.code === 'BROKEN_REF'));
+
+  const twoActive = createInitialState('2026-10-28');
+  twoActive.english.episodes.push(createEpisode({ seq: 2, stage: 1 }));
+  assert.ok(
+    validateBackup(twoActive, null, '2026-11-28').errors.some((e) => e.code === 'MULTIPLE_ACTIVE_EPISODES'),
+  );
+});
+
+test('validateBackup：完成篇数减少 → needsReductionConfirm 与 DATA_REDUCTION 警告', () => {
+  const incoming = createInitialState('2026-10-28');
+  incoming.english.episodes[0].status = 'completed';
+  incoming.english.episodes[0].completedAt = '2026-11-01';
+
+  const currentState = {
+    english: {
+      episodes: [
+        { id: 'EP001', status: 'completed' },
+        { id: 'EP002', status: 'completed' },
+      ],
+    },
+  };
+  const res = validateBackup(incoming, currentState, '2026-11-28');
+  assert.equal(res.ok, true);
+  assert.equal(res.needsReductionConfirm, true);
+  assert.ok(res.warnings.some((w) => w.code === 'DATA_REDUCTION'));
+  assert.equal(res.stats.completed, 1);
+});
+
+test('migrateState：v0 旧档补齐 schemaVersion、总系统与默认设置', () => {
+  const { state, migration } = migrateState({ schemaVersion: 0, english: {} });
+  assert.equal(state.schemaVersion, SCHEMA_VERSION);
+  assert.equal(migration.from, 0);
+  assert.equal(migration.steps.length, 1);
+  assert.equal(state.skillSystem.skills.length, 3);
+  assert.equal(state.english.settings.annualTargetMin, 30);
+  assert.deepEqual(state.english.episodes, []);
+  assert.equal(APP_ID, 'raymond-skill-system');
 });

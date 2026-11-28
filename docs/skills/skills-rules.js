@@ -318,9 +318,17 @@ export function computeProgressionAdvice(episodes = [], weeklyReviews = [], sett
       ? Math.max(0, upgradeStreakTarget - passStreak)
       : Math.max(0, challengeEasyTarget - easyStreak);
 
+  const primarySignal =
+    signals.find((s) => s.actionType === 'downgrade') ||
+    signals.find((s) => s.code === 'NO_CLOSE_2_WEEKS') ||
+    signals.find((s) => s.actionType === 'upgrade') ||
+    signals.find((s) => s.actionType === 'enable_challenge') ||
+    signals[0] ||
+    null;
+
   const summary =
-    signals.length > 0
-      ? signals[0].title
+    primarySignal
+      ? primarySignal.title
       : stage === 1
         ? `阶段一稳步推进中：再连续达标 ${remainingForUpgrade} 篇完整单集即可触发升级建议。`
         : `阶段二稳定提升中：再连续 ${remainingForUpgrade} 篇记录“轻松达标”可解锁 8–10 分钟可选挑战。`;
