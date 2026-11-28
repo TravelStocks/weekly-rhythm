@@ -1,4 +1,4 @@
-import './site-ui.js?v=20261028-platform1';
+import './site-ui.js?v=20261128-skills1';
 
 const pages = {
   weekly: 'index-original.html',

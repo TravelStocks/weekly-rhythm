@@ -100,7 +100,7 @@ dd a { display: inline-block; margin-inline: .25rem; }
   :root { --gutter: 1.15rem; }
   .mast-inner { padding-top: .7rem; }
   .mast nav { justify-content: space-between; gap: 0; }
-  .mast nav a { padding: .55rem .12rem; font-size: .86rem; }
+  .mast nav a { padding: .55rem .1rem; font-size: .8rem; white-space: nowrap; }
   .mast nav a[aria-current] { color: var(--ink); background: transparent; box-shadow: inset 0 -2px var(--ink); border-radius: 0; }
   .brand { font-size: 1rem; }
   .original-link { padding: .36rem .65rem; }
