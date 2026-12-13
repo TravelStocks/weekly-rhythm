@@ -29,3 +29,21 @@ document.querySelector('.secondary-action').addEventListener('click', () => {
   document.querySelector('#planned').open = true;
 });
 revealLinkedSection();
+
+function showCheckupSchedule(today) {
+  const start = document.querySelector('#checkup-start');
+  const schedule = document.querySelector('#checkup-schedule');
+  if (!start || !schedule) return;
+
+  const due = new Date(start.dateTime + 'T00:00:00');
+  const currentDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  while (due < currentDay) {
+    due.setMonth(due.getMonth() + 3);
+  }
+
+  const isToday = due.getTime() === currentDay.getTime();
+  const date = due.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
+  schedule.textContent = (isToday ? '今天体检 · ' : '下次体检 · ') + date;
+}
+
+showCheckupSchedule(new Date());

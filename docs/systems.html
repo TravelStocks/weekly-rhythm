@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fafafa">
   <title>系统总览 · Raymond</title>
   <link rel="stylesheet" href="systems-overview.css?v=20261213">
-  <script defer src="systems-overview.js?v=20261213"></script>
+  <script defer src="systems-overview.js?v=20261213-2"></script>
 </head>
 <body>
   <a class="skip" href="#directory">跳到系统目录</a>
@@ -44,9 +44,9 @@
   <header class="directory-header">
     <div><span class="section-label" lang="en">SYSTEM DIRECTORY</span><h2 id="directory-heading">在用系统</h2></div>
     <div class="filters" role="group" aria-label="按平台筛选在用系统" hidden>
-      <button type="button" data-filter="all" aria-pressed="true">全部 10</button>
+      <button type="button" data-filter="all" aria-pressed="true">全部 11</button>
       <button type="button" data-filter="github" aria-pressed="false">GitHub 3</button>
-      <button type="button" data-filter="notion" aria-pressed="false">Notion 6</button>
+      <button type="button" data-filter="notion" aria-pressed="false">Notion 7</button>
       <button type="button" data-filter="sure" aria-pressed="false">Sure 1</button>
       <button type="button" data-filter="afu" aria-pressed="false">蚂蚁阿福 3</button>
     </div>
@@ -140,6 +140,14 @@
         <a href="https://app.notion.com/p/2b47af2f574e80bd9de9fa0810529c89?source=copy_link" target="_blank" rel="noopener noreferrer">Notion 药物页</a>
       </div>
     </article>
+    <article id="health-metrics" class="directory-row" data-platform="notion" data-state="active">
+      <div class="directory-name">
+        <span class="directory-platform">Notion · 定期体检</span>
+        <h3>身体指标系统</h3>
+      </div>
+      <p class="directory-purpose">从 <time id="checkup-start" datetime="2026-12-14">2026 年 12 月 14 日</time>起，每三个月做一次全面体检，对照历次报告，跟踪身体指标变化。</p>
+      <div class="directory-links" id="checkup-schedule">每年 3、6、9、12 月的 14 日</div>
+    </article>
     <article id="reading" class="directory-row" data-platform="notion" data-state="active">
       <div class="directory-name">
         <span class="directory-platform">Notion</span>
@@ -166,7 +174,7 @@
 <details id="planned" class="directory-disclosure">
   <summary>
     <span class="disclosure-title">待搭建系统</span>
-    <span class="disclosure-meta">7 项 · Notion</span>
+    <span class="disclosure-meta">6 项 · Notion</span>
   </summary>
   <dl class="planned-list">
     <div><dt>运动健身系统</dt><dd>安排训练计划，管理健身进度。每天完成的运动继续写入每日记录。</dd></div>
@@ -175,7 +183,6 @@
     <div><dt>娱乐系统</dt><dd>安排旅行、聚会和其他娱乐活动。</dd></div>
     <div><dt>社交系统</dt><dd>独立于人际关系系统，专门管理社交事项。</dd></div>
     <div><dt>工作生活复盘系统</dt><dd>按专题回顾工作与生活。周、月、季度的整体复盘从 GitHub 进入。</dd></div>
-    <div><dt>身体指标系统</dt><dd>跟踪体检结果、身体指标与恢复情况。</dd></div>
   </dl>
 </details>
 
