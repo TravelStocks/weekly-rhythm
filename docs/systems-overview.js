@@ -11,7 +11,7 @@ filters.addEventListener('click', (event) => {
     option.setAttribute('aria-pressed', String(option === button));
   }
   for (const row of rows) {
-    row.hidden = platform !== 'all' && row.dataset.platform !== platform;
+    row.hidden = platform !== 'all' && !row.dataset.platform.split(' ').includes(platform);
   }
   status.textContent = '当前显示 ' + rows.filter(row => !row.hidden).length + ' 个在用系统';
 });
